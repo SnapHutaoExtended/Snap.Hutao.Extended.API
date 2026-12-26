@@ -171,6 +171,7 @@ public static class Program
             types.Mappings[".msix"] = "application/msix";
             types.Mappings[".msixbundle"] = "application/msixbundle";
             types.Mappings[".hutaobin"] = "application/octet-stream";
+            types.Mappings[".zip"] = "application/zip";
 
             app.UseStaticFiles(new StaticFileOptions
             {
