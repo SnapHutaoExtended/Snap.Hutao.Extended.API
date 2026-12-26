@@ -18,7 +18,7 @@
 ## 资源和版本发布
 
 - `prepare-metadata.py <Snap.Metadata 源码> <资源目录> <裸仓库目录>` 从指定源码的 `HEAD` 发布 JSON 和 Git 快照。Git 克隆地址固定为 `/_assets/git/Snap.Metadata.git`。JSON 在 `/_assets/metadata/Genshin/{locale}/{file}` 下。
-- `prepare-cached-images.py <现有 ImageCache> <Snap.Metadata 源码> <客户端应用源码> <资源目录>` 根据客户端既有缓存键找回 PNG，从已找到的图片生成 ZIP 和资源大小清单。实际内容取决于本地缓存。
+- `prepare-cached-images.py <现有 ImageCache> <Snap.Metadata 源码> <客户端应用源码> <资源目录>` 根据客户端既有缓存键找回 PNG，生成 ZIP 和首次下载大小清单。可以重复传入 `--additional-cache` 与 `--additional-metadata`，补充旧版缓存和旧 CHS 元数据目录。实际内容取决于本地缓存。
 - 将签名的安装描述文件和安装包放入资源目录。客户端描述文件地址为 `/_assets/Snap.Furina.Client.appinstaller`。
 - `/patch/hutao` 读取主库的 `hutao_package_informations`。发布记录需要安装包类型、版本、SHA-256、HTTPS 下载地址和发布时间。应在签名完成后计算哈希。
 
