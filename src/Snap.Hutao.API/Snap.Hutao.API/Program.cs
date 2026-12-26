@@ -167,6 +167,7 @@ public static class Program
         {
             FileExtensionContentTypeProvider types = new();
             types.Mappings[".appinstaller"] = "application/appinstaller";
+            types.Mappings[".appx"] = "application/vns.ms-appx";
             types.Mappings[".msix"] = "application/msix";
             types.Mappings[".msixbundle"] = "application/msixbundle";
             types.Mappings[".hutaobin"] = "application/octet-stream";
