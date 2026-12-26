@@ -1,10 +1,6 @@
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.13 AS base
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16 AS base
 WORKDIR /app
 EXPOSE 8080
-
-RUN apt-get update \
-    && apt-get install --yes --no-install-recommends git \
-    && rm -rf /var/lib/apt/lists/*
 
 ENV TZ="Asia/Shanghai"
 

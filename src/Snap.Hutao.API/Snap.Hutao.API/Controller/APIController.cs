@@ -53,41 +53,23 @@ public class APIController : ControllerBase
             - An omitted name returns the complete list.
             - The result is not paginated, so cache it on the caller side if it is requested often.
             """)]
-    public async Task<IActionResult> GetAllGitRepositories([FromQuery] string? name = null)
+    public IActionResult GetAllGitRepositories([FromQuery] string? name = null)
     {
-        if (!string.IsNullOrWhiteSpace(appOptions.MetadataGitDirectory))
+        const string repositoryName = "Snap.Metadata";
+        List<GitRepository> repositories = [];
+        if (string.IsNullOrEmpty(name) || repositoryName.Contains(name, StringComparison.OrdinalIgnoreCase))
         {
-            const string repositoryName = "Snap.Metadata";
-            string url = $"{appOptions.PublicBaseUrl.TrimEnd('/')}{MetadataGitController.RepositoryPath}";
-            List<GitRepository> hostedRepositories = [];
-            if (string.IsNullOrEmpty(name) || repositoryName.Contains(name, StringComparison.OrdinalIgnoreCase))
+            repositories.Add(new()
             {
-                hostedRepositories.Add(new()
-                {
-                    Name = repositoryName,
-                    FriendlyName = "Snap.Hutao.Extended",
-                    HttpsUrl = url,
-                    WebUrl = $"{appOptions.PublicBaseUrl.TrimEnd('/')}/_assets/metadata/Genshin/CHS/Meta.json",
-                    Type = "Public",
-                });
-            }
-
-            return Response<List<GitRepository>>.Success("OK", hostedRepositories);
+                Name = repositoryName,
+                FriendlyName = "Snap.Hutao.Extended",
+                HttpsUrl = MetadataGitController.CloneUrl,
+                WebUrl = MetadataGitController.Repository,
+                Type = "Public",
+            });
         }
 
-        AppDbContext appDbContext = HttpContext.RequestServices.GetRequiredService<AppDbContext>();
-        IQueryable<GitRepository> query = appDbContext.GitRepositories;
-
-        if (!string.IsNullOrEmpty(name))
-        {
-            query = query.Where(r => r.Name.Contains(name));
-        }
-
-        List<GitRepository> gitRepositories = await query
-            .ToListAsync()
-            .ConfigureAwait(false);
-
-        return Response<List<GitRepository>>.Success("OK", gitRepositories);
+        return Response<List<GitRepository>>.Success("OK", repositories);
     }
 
     [HttpGet("static/raw/{category}/{fileName}")]
@@ -193,21 +175,6 @@ public class APIController : ControllerBase
             """)]
     public async Task<IActionResult> GetSize(CancellationToken token)
     {
-        if (string.IsNullOrWhiteSpace(appOptions.StaticSizeUrl) && !string.IsNullOrWhiteSpace(appOptions.AssetPath))
-        {
-            string manifestPath = Path.Combine(appOptions.AssetPath, "size.json");
-            if (!System.IO.File.Exists(manifestPath))
-            {
-                return Response<StaticResourceSizeInformation>.Success("OK", new StaticResourceSizeInformation());
-            }
-
-            await using FileStream manifest = System.IO.File.OpenRead(manifestPath);
-            StaticResourceSizeInformation? localInformation = await JsonSerializer
-                .DeserializeAsync<StaticResourceSizeInformation>(manifest, cancellationToken: token)
-                .ConfigureAwait(false);
-            return Response<StaticResourceSizeInformation>.Success("OK", localInformation ?? new());
-        }
-
         string sizeUrl = appOptions.GetStaticSizeUrl();
 
         using CancellationTokenSource timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(token);

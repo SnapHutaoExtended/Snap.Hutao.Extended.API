@@ -11,6 +11,8 @@ from zipfile import ZIP_STORED, ZipFile
 
 
 URL_ROOTS = (
+    "https://hutao.dakang233.com",
+    "https://static-hutao.dakang233.com",
     "https://api.snaphutaorp.org",
     "https://api.hutaorp.org",
     "https://static.snaphutaorp.org",

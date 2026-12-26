@@ -9,15 +9,9 @@ public sealed class AppOptions
 
     public string JwtIssuer { get; set; } = "hutao.dakang233.com";
 
-    public string PublicBaseUrl { get; set; } = "https://hutao.dakang233.com";
+    public string StaticOrigin { get; set; } = "https://static-hutao.dakang233.com";
 
     public string? ForwardedProxyAddress { get; set; }
-
-    public string? AssetPath { get; set; }
-
-    public string GitExecutable { get; set; } = "git";
-
-    public string? MetadataGitDirectory { get; set; }
 
     public string RedisAddress { get; set; } = default!;
 

@@ -2,8 +2,6 @@
 // Licensed under the MIT license.
 
 using Microsoft.AspNetCore.HttpOverrides;
-using Microsoft.AspNetCore.StaticFiles;
-using Microsoft.Extensions.FileProviders;
 using Quartz;
 using Quartz.AspNetCore;
 using Quartz.Simpl;
@@ -29,7 +27,7 @@ public static class Program
         IServiceCollection services = appBuilder.Services;
 
         AppOptions appOptions = appBuilder.Configuration.GetSection("App").Get<AppOptions>() ?? new();
-        string assetUrl = $"{appOptions.PublicBaseUrl.TrimEnd('/')}/_assets";
+        string assetUrl = $"{appOptions.StaticOrigin.TrimEnd('/')}/static";
         appOptions.StaticRawBaseUrl ??= $"{assetUrl}/raw";
         appOptions.StaticZipBaseUrl ??= $"{assetUrl}/zip";
         appOptions.StaticClientBaseUrl ??= $"{assetUrl}/client";
@@ -152,41 +150,6 @@ public static class Program
         app.UseForwardedHeaders(forwardedHeaders);
         app.UseRouting();
         app.UseRateLimiter();
-
-        // Static Files
-        app.UseDefaultFiles(new DefaultFilesOptions()
-        {
-            DefaultFileNames =
-            {
-                "index.html",
-            },
-        });
-        app.UseStaticFiles();
-
-        if (!string.IsNullOrWhiteSpace(appOptions.AssetPath))
-        {
-            FileExtensionContentTypeProvider types = new();
-            types.Mappings[".appinstaller"] = "application/appinstaller";
-            types.Mappings[".appx"] = "application/vns.ms-appx";
-            types.Mappings[".msix"] = "application/msix";
-            types.Mappings[".msixbundle"] = "application/msixbundle";
-            types.Mappings[".hutaobin"] = "application/octet-stream";
-            types.Mappings[".zip"] = "application/zip";
-
-            app.UseStaticFiles(new StaticFileOptions
-            {
-                FileProvider = new PhysicalFileProvider(Path.GetFullPath(appOptions.AssetPath)),
-                RequestPath = "/_assets",
-                ContentTypeProvider = types,
-                OnPrepareResponse = context =>
-                {
-                    if (context.File.Name.EndsWith(".appinstaller", StringComparison.OrdinalIgnoreCase))
-                    {
-                        context.Context.Response.Headers.CacheControl = "no-cache";
-                    }
-                },
-            });
-        }
 
         // Routes
         // CORS

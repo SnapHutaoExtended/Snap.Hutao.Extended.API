@@ -1,30 +1,7 @@
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.16 AS git-runtime
-COPY debs/git_2.43.0-1ubuntu7.5_amd64.deb /tmp/git.deb
-COPY debs/libpcre2-8-0_10.42-4ubuntu2.2_amd64.deb /tmp/libpcre2.deb
-COPY debs/zlib1g_1.3.dfsg-3.1ubuntu2.3_amd64.deb /tmp/zlib.deb
-RUN printf '%s\n' \
-        'ed3a35ddf6bc131de8153dcbb66ffacb62285504d4fbb9ee8f6ef0507b71b77e  /tmp/git.deb' \
-        'f41da7cb7e979d6b037ea92650c72ec8ec532ec3c93aa8d5b997207de56695ea  /tmp/libpcre2.deb' \
-        '376249c8de139568221dbb242318cc8cb8f02299e3a62b7432948e1754fbddf9  /tmp/zlib.deb' \
-        | sha256sum --check \
-    && dpkg-deb --extract /tmp/git.deb /opt/git \
-    && dpkg-deb --extract /tmp/libpcre2.deb /opt/git \
-    && dpkg-deb --extract /tmp/zlib.deb /opt/git \
-    && printf '%s\n' '#!/bin/sh' \
-        'export LD_LIBRARY_PATH=/opt/git/usr/lib/x86_64-linux-gnu:/opt/git/lib/x86_64-linux-gnu' \
-        'export GIT_EXEC_PATH=/opt/git/usr/lib/git-core' \
-        'exec /opt/git/usr/bin/git "$@"' > /opt/git/snap-furina-git \
-    && chmod 755 /opt/git/snap-furina-git \
-    && /opt/git/snap-furina-git --version \
-    && /opt/git/snap-furina-git init --bare --initial-branch=main /tmp/test-metadata.git \
-    && /opt/git/snap-furina-git upload-pack --stateless-rpc --advertise-refs -- /tmp/test-metadata.git
-
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.16
 WORKDIR /app
-COPY --from=git-runtime /opt/git /opt/git
 COPY publish/ ./
-ENV ASPNETCORE_HTTP_PORTS=8080 \
-    App__GitExecutable=/opt/git/snap-furina-git
+ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
 USER $APP_UID
 ENTRYPOINT ["dotnet", "Snap.Hutao.API.dll"]

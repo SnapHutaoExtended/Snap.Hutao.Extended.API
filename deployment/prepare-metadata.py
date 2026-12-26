@@ -1,4 +1,4 @@
-"""Publish a checked-in Snap.Metadata snapshot to the API's JSON and Git stores."""
+"""Stage the public JSON snapshot for R2 and prepare a separate GitHub mirror."""
 
 import argparse
 import os
@@ -20,7 +20,7 @@ def git(repository: Path, *args: str, environment: dict[str, str] | None = None)
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help="The checked-out Snap.Metadata repository")
-    parser.add_argument("assets", type=Path, help="Staging root for /_assets")
+    parser.add_argument("assets", type=Path, help="Local staging directory for the R2 static prefix")
     parser.add_argument("mirror", type=Path, help="New bare repository path outside the public asset directory")
     args = parser.parse_args()
 

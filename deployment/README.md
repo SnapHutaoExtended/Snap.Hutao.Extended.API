@@ -1,30 +1,25 @@
 # Snap.Hutao.Extended 公共 API 部署
 
-公共 API 使用 .NET 10，示例容器监听 8080。反向代理把 `/git-repository/`、`/static/`、`/client/`、`/enka/`、`/patch/`、`/wallpaper/`、`/mgnt/`、`/_assets/`、`/ip`、`/ips` 和 `/healthz/api` 转发到本机映射的 API 端口。Git 克隆需要允许 `/_assets/git/Snap.Metadata.git/git-upload-pack` 的 POST 请求。
+.NET 10 服务在容器内监听 8080。本机部署时可将 API 仅绑定到回环地址，并让 Nginx 将 API 请求转发到该地址。`/healthz/api` 提供进程检查。认证、动态壁纸查询、Enka、按版本生成客户端配置等接口仍由服务端处理。
 
 | 环境变量 | 用途 |
 | --- | --- |
-| `ConnectionStrings__ApiMysql8` | 指向 Snap.Hutao.Extended 云服务使用的主 MySQL 数据库 |
+| `ConnectionStrings__ApiMysql8` | 与云服务共享的主 MySQL 数据库 |
 | `App__JwtRaw` | 与云服务共享的 JWT 签名密钥 |
-| `App__JwtIssuer` | JWT 签发者，默认 `hutao.dakang233.com` |
-| `App__PublicBaseUrl` | 对客户端发布的 HTTPS 地址，默认 `https://hutao.dakang233.com` |
-| `App__ForwardedProxyAddress` | 发起上游请求的反向代理 IP |
-| `App__AssetPath` | 挂载后由 `/_assets/` 提供的资源目录，示例路径 `/app/assets` |
-| `App__MetadataGitDirectory` | 独立挂载的裸 Git 仓库，示例路径 `/app/metadata.git` |
-| `App__GitExecutable` | Git 可执行文件。离线镜像已设为 `/opt/git/snap-furina-git` |
+| `App__JwtIssuer` | 签发者，默认 `hutao.dakang233.com` |
+| `App__StaticOrigin` | 公共 R2 域名，默认 `https://static-hutao.dakang233.com` |
+| `App__ForwardedProxyAddress` | 可信的反向代理地址 |
 
-`Dockerfile.runtime` 从 `publish/` 复制 .NET 发布产物，并从 `debs/` 提取 Ubuntu Noble 的 Git 及两个运行库。镜像构建校验包哈希并执行一次 `git upload-pack`。普通联网构建仍可使用源码目录下的 Dockerfile。
+用 `Dockerfile.runtime` 打包 `publish/` 下的 .NET 发布产物。运行时使用非特权用户，无需安装 Git、挂载裸仓库或挂载安装包和图片。反向代理和容器配置可参考 [Extended 部署示例](https://github.com/SnapHutaoExtended/Snap.Hutao.Extended.Deployment/tree/main/deploy)。
 
-## 资源和版本发布
+## 静态资源和元数据
 
-- `prepare-metadata.py <Snap.Metadata 源码> <资源目录> <裸仓库目录>` 从指定源码的 `HEAD` 发布 JSON 和 Git 快照。Git 克隆地址固定为 `/_assets/git/Snap.Metadata.git`。JSON 在 `/_assets/metadata/Genshin/{locale}/{file}` 下。
-- `prepare-cached-images.py <现有 ImageCache> <Snap.Metadata 源码> <客户端应用源码> <资源目录>` 根据客户端既有缓存键找回 PNG，生成 ZIP 和首次下载大小清单。可以重复传入 `--additional-cache` 与 `--additional-metadata`，补充旧版缓存和旧 CHS 元数据目录。实际内容取决于本地缓存。
-- 将签名的安装描述文件和安装包放入资源目录。客户端描述文件地址为 `/_assets/Snap.Hutao.Extended.appinstaller`。
-- `/patch/hutao` 读取主库的 `hutao_package_informations`。发布记录需要安装包类型、版本、SHA-256、HTTPS 下载地址和发布时间。应在签名完成后计算哈希。
+- `prepare-metadata.py <已检出的 Snap.Metadata> <临时目录> <新建的裸仓库路径>` 从当前提交导出公开快照。在发布前核对 JSON、README 与许可证。将快照中的 `metadata/` 按相对路径上传到 R2 的 `static/metadata/`。旧版 Git 从 [Snap.Metadata](https://github.com/SnapHutaoExtended/Snap.Metadata) 同步。已发布的 Git 主分支按正常提交推进，保留历史。
+- `prepare-cached-images.py <ImageCache> <Snap.Metadata> <客户端源码> <临时目录>` 通过图片 URL 的缓存键查找 PNG，可传入 `--additional-cache` 和 `--additional-metadata` 补充其他版本。打包后用客户端的 `StaticResource.cs` 核对实际启用的资源类别。仅将已验证的 PNG、ZIP 和大小清单上传到 R2。
+- 客户端工具 `tools/MetadataPublisher` 生成按语言划分的二进制元数据和合并包。云服务需要独立的内部 JSON 快照来刷新数据库，API 容器无需读取该快照。
 
-`/healthz/api` 用于确认 API 进程已响应。用 `/git-repository/all` 验证元数据目录，使用 `/patch/hutao` 和云服务的正常业务请求确认数据库连接。
+## 入口与更新通道
 
+新版直接读取 `https://static-hutao.dakang233.com/patch/hutao.json` 和 `/patch/installer.json`。旧版的 `/patch/hutao`、`/git-repository/all` 和资源路径由 Cloudflare Worker 兼容，Git 只允许读取公开的 Snap.Metadata 仓库。直连 API 时元数据和图片接口仍指向静态站，Git 使用 307 跳转到 GitHub。
 
-## 更新通道
-
-`/patch/hutao?channel=extended` 返回 Extended MSIX，加 `&type=installer` 获取安装器。浏览器默认使用 Extended。旧客户端的无通道请求和显式 `channel=furina` 保持原包身份。上线时先分别校验签名和 SHA-256，再登记包记录。保留原有 App Installer 清单，避免跨包身份更新。
+更新前核对文件签名、SHA-256 和包身份，然后发布二进制文件，最后发布描述文件和更新清单。将相同的版本和 R2 地址登记到主库的 `hutao_package_informations`，供 API 的兼容接口使用。`channel=extended` 和 `channel=furina` 分别对应自己的 Windows 包身份，`type=installer` 用于获取安装器。保留原有安装描述文件，以支持各自的更新路径。
