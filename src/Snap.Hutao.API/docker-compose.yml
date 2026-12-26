@@ -1,0 +1,15 @@
+version: '3.8'
+
+services:
+  api-server:
+    build:
+      context: .
+      dockerfile: Snap.Hutao.API/Dockerfile
+      target: final
+    image: snap-furina-api:latest
+    ports:
+      - "127.0.0.1:5077:8080"
+    container_name: Snap-Furina-API
+    env_file:
+      - .env
+    restart: unless-stopped
