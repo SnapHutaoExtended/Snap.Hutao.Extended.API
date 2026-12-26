@@ -8,11 +8,14 @@
 | `App__JwtRaw` | 与云服务共享的 JWT 签名密钥 |
 | `App__JwtIssuer` | 签发者，默认 `hutao.dakang233.com` |
 | `App__StaticOrigin` | 公共 R2 域名，默认 `https://static-hutao.dakang233.com` |
+| `App__YaeMetadataPath` | 可选的只读 Yae Protobuf 快照绝对路径，例如 `/var/lib/hutao/yae/metadata` |
 | `App__ForwardedProxyAddress` | 可信的反向代理地址 |
 
 用 `Dockerfile.runtime` 打包 `publish/` 下的 .NET 发布产物。运行时使用非特权用户，无需安装 Git、挂载裸仓库或挂载安装包和图片。反向代理和容器配置可参考 [Extended 部署示例](https://github.com/SnapHutaoExtended/Snap.Hutao.Extended.Deployment/tree/main/deploy)。
 
 ## 静态资源和元数据
+
+容器访问外部元数据源不稳定时，可将已核对来源和游戏版本的 `schicksal/metadata` 二进制文件只读挂载至 `wwwroot` 外，并将 `App__YaeMetadataPath` 设为容器内文件的绝对路径。API 只在在线来源和缓存无匹配结果时读取这个文件，不会向文件写入数据。静态请求最多等待 3 秒。配置快照后，三个在线镜像共享 4 秒等待时间。更新时检查容器内的文件确已替换，避免单文件挂载仍指向旧文件。动态生成结果缓存一小时，若需立即替换同版本的缓存内容，重启 API 后重新验证响应。
 
 - `prepare-metadata.py <已检出的 Snap.Metadata> <临时目录> <新建的裸仓库路径>` 从当前提交导出公开快照。在发布前核对 JSON、README 与许可证。将快照中的 `metadata/` 按相对路径上传到 R2 的 `static/metadata/`。旧版 Git 从 [Snap.Metadata](https://github.com/SnapHutaoExtended/Snap.Metadata) 同步。已发布的 Git 主分支按正常提交推进，保留历史。
 - `prepare-cached-images.py <ImageCache> <Snap.Metadata> <客户端源码> <临时目录>` 通过图片 URL 的缓存键查找 PNG，可传入 `--additional-cache` 和 `--additional-metadata` 补充其他版本。打包后用客户端的 `StaticResource.cs` 核对实际启用的资源类别。仅将已验证的 PNG、ZIP 和大小清单上传到 R2。

@@ -11,6 +11,12 @@ public sealed class NativeConfiguration
     [JsonPropertyName("achievementCmdId")]
     public required uint AchievementCmdId { get; init; }
 
+    // Pre-published files can supply this capability. The upstream metadata
+    // currently has no such field, so generated files must omit it.
+    [JsonPropertyName("avatarCmdId")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public uint? AvatarCmdId { get; init; }
+
     [JsonPropertyName("methodRva")]
     public required MethodRvaWrapper MethodRva { get; init; }
 }

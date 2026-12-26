@@ -22,4 +22,13 @@ public sealed class AchievementFieldId
 
     [JsonPropertyName("nativeConfig")]
     public required NativeConfiguration NativeConfig { get; init; }
+
+    internal bool IsValid()
+    {
+        int[] fields = [Id, Status, CurrentProgress, TotalProgress, FinishTimestamp];
+        return fields.All(field => field > 0)
+            && fields.Distinct().Count() == fields.Length
+            && NativeConfig is { StoreCmdId: > 0, AchievementCmdId: > 0, MethodRva: { Chinese: { } chinese, Oversea: { } oversea } }
+            && !chinese.IsEmpty() && !oversea.IsEmpty();
+    }
 }

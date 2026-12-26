@@ -74,7 +74,7 @@ public static class Program
 
             // .AddSingleton<DiscordService>()
             .AddSingleton(appOptions)
-            .AddSingleton<YaeMetadataService>()
+            .AddTransient<YaeMetadataService>()
             .AddTransient<ValidateMaintainPermission>();
 
         // Authentication

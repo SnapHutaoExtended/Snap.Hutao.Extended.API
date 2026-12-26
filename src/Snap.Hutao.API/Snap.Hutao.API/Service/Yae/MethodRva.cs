@@ -34,4 +34,10 @@ public sealed class MethodRva
 
     [JsonPropertyName("decompress")]
     public required uint Decompress { get; init; }
+
+    internal bool IsEmpty()
+    {
+        return (DoCmd | UpdateNormalProp | NewString | FindGameObject | EventSystemUpdate |
+            SimulatePointerClick | ToInt32 | TcpStatePtr | SharedInfoPtr | Decompress) == 0;
+    }
 }
