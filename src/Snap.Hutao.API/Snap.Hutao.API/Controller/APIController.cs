@@ -65,7 +65,7 @@ public class APIController : ControllerBase
                 hostedRepositories.Add(new()
                 {
                     Name = repositoryName,
-                    FriendlyName = "Snap.Furina",
+                    FriendlyName = "Snap.Hutao.Extended",
                     HttpsUrl = url,
                     WebUrl = $"{appOptions.PublicBaseUrl.TrimEnd('/')}/_assets/metadata/Genshin/CHS/Meta.json",
                     Type = "Public",

@@ -31,6 +31,8 @@ public class PatchController : ControllerBase
             Returns the download information of the latest active Hutao package.
 
             Query fields:
+            - channel: extended or furina. Unqualified requests from existing desktop clients
+              stay on their original package identity. Browser requests default to Extended.
             - type: pass installer for the EXE installer, or msix for the MSIX package.
               When omitted, Snap.Hutao.Remastered.Deployment receives the EXE installer.
               Other callers and unrecognized values receive the MSIX package.
@@ -55,9 +57,25 @@ public class PatchController : ControllerBase
             - When no active package of the requested type is registered, retcode is non-zero,
               message explains the reason and data is omitted.
             """)]
-    public async Task<IActionResult> GetPatchInfo([FromQuery] string? type = null)
+    public async Task<IActionResult> GetPatchInfo([FromQuery] string? type = null, [FromQuery] string? channel = null)
     {
-        bool legacyDeployment = string.Equals(Request.Headers.UserAgent.ToString(), "Snap.Hutao.Remastered.Deployment", StringComparison.OrdinalIgnoreCase);
+        string userAgent = Request.Headers.UserAgent.ToString();
+        bool legacyDeployment = string.Equals(userAgent, "Snap.Hutao.Remastered.Deployment", StringComparison.OrdinalIgnoreCase);
+        bool previousClient = legacyDeployment || userAgent.StartsWith("Snap Hutao/", StringComparison.OrdinalIgnoreCase)
+            || userAgent.StartsWith("Snap.Furina.", StringComparison.OrdinalIgnoreCase);
+        string? packagePrefix = channel?.ToLowerInvariant() switch
+        {
+            null or "" => previousClient ? "/Snap.Furina." : "/Snap.Hutao.Extended",
+            "furina" => "/Snap.Furina.",
+            "extended" => "/Snap.Hutao.Extended",
+            _ => null,
+        };
+
+        if (packagePrefix is null)
+        {
+            return Response<Model.Update.HutaoPackageInformation>.Fail(ReturnCode.InvalidRequestBody, "Unknown release channel");
+        }
+
         string packageType = type?.ToLowerInvariant() switch
         {
             "installer" => "Installer",
@@ -66,7 +84,7 @@ public class PatchController : ControllerBase
         };
 
         var packageInfos = await dbContext.HutaoPackageInformations
-            .Where(x => x.IsActive && x.PackageType == packageType)
+            .Where(x => x.IsActive && x.PackageType == packageType && x.Url.Contains(packagePrefix))
             .OrderByDescending(x => x.CreatedAt)
             .ToListAsync();
 
