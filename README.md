@@ -2,9 +2,11 @@
 
 胡桃非官方延续版（Snap Hutao Unofficial Extended，简称 HutaoUE）的独立公共 API 服务，负责客户端补丁信息、静态资源跳转、官方启动器壁纸、Enka 代理、客户端特征文件等对外接口。
 
-本仓库是从上游 `Snap.Hutao.Server` 中完全拆分出来的独立项目，不引用服务端的任何项目或程序集，也不与服务端共享配置（两个服务各自使用自己的 `.env`）。
+[源码与仓库](https://docs.hutao.dakang233.com/zh/development/repositories) · [客户端源码](https://github.com/SnapHutaoExtended/Snap.Hutao.Extended) · [胡桃云与通行证源码](https://github.com/SnapHutaoExtended/Snap.Hutao.Extended.Server) · [部署说明](deployment/README.md)
 
-本项目基于 SnapHutaoRemasteringProject/Snap.Hutao.API 的 `1a64b95c7dfcaf9803fd1eeefc6505064e789786` 延续维护，保留 API 路由和源文件许可证。Snap.Hutao.Extended 的部署参数和资源发布方式见 [部署说明](deployment/README.md)。
+公共 API 从上游 `Snap.Hutao.Server` 拆分而来，可独立构建和部署。胡桃云服务端负责通行证和主数据库迁移。两个服务访问同一主数据库，各自通过 `.env` 配置连接。
+
+本项目基于 SnapHutaoRemasteringProject/Snap.Hutao.API 的 `1a64b95c7dfcaf9803fd1eeefc6505064e789786` 延续维护，保留 API 路由和源文件[许可证](LICENSE)。
 
 ## 目录结构
 

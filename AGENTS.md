@@ -1,6 +1,6 @@
 # Snap.Hutao.Extended.API – Agent Handbook
 
-本仓库是胡桃重制版的独立公共 API 服务，从上游 `Snap.Hutao.Server` 完全拆分而来。项目采用单项目结构，不引用服务端仓库的任何项目或程序集。
+本仓库是胡桃延续版的独立公共 API 服务，从上游 `Snap.Hutao.Server` 完全拆分而来。项目采用单项目结构，不引用服务端仓库的任何项目或程序集。
 
 ## 目录结构
 
@@ -35,7 +35,7 @@ dotnet run --project src/Snap.Hutao.Extended.API/Snap.Hutao.Extended.API/Snap.Hu
 - API 会访问主业务库（与 `Snap.Hutao.Extended.Server` 相同的数据库结构）。
 - 连接串由本仓库根解决方案目录的 `.env` / 环境变量单独维护，不读取服务端的配置文件。
 - 使用 `ConnectionStrings__ApiMysql8` 配置；模板见 `src/Snap.Hutao.Extended.API/.env.example`。
-- 本服务不负责数据库迁移，迁移由 `Snap.Hutao.Extended.Server` 维护。
+- 数据库迁移由 [Snap.Hutao.Extended.Server](https://github.com/SnapHutaoExtended/Snap.Hutao.Extended.Server) 维护。
 
 ## 配置加载
 

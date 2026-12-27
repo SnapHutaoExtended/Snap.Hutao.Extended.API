@@ -4,7 +4,7 @@
 
 | 环境变量 | 用途 |
 | --- | --- |
-| `ConnectionStrings__ApiMysql8` | 与云服务共享的主 MySQL 数据库 |
+| `ConnectionStrings__ApiMysql8` | 与[胡桃云服务端](https://github.com/SnapHutaoExtended/Snap.Hutao.Extended.Server)共享的主 MySQL 数据库 |
 | `App__JwtRaw` | 与云服务共享的 JWT 签名密钥 |
 | `App__JwtIssuer` | 签发者，默认 `hutao.dakang233.com` |
 | `App__StaticOrigin` | 公共 R2 域名，默认 `https://static-hutao.dakang233.com` |
@@ -18,8 +18,8 @@
 容器访问外部元数据源不稳定时，可将已核对来源和游戏版本的 `schicksal/metadata` 二进制文件只读挂载至 `wwwroot` 外，并将 `App__YaeMetadataPath` 设为容器内文件的绝对路径。API 只在在线来源和缓存无匹配结果时读取这个文件，不会向文件写入数据。静态请求最多等待 3 秒。配置快照后，三个在线镜像共享 4 秒等待时间。更新时检查容器内的文件确已替换，避免单文件挂载仍指向旧文件。动态生成结果缓存一小时，若需立即替换同版本的缓存内容，重启 API 后重新验证响应。
 
 - `prepare-metadata.py <已检出的 Snap.Metadata> <临时目录> <新建的裸仓库路径>` 从当前提交导出公开快照。在发布前核对 JSON、README 与许可证。将快照中的 `metadata/` 按相对路径上传到 R2 的 `static/metadata/`。旧版 Git 从 [Snap.Metadata](https://github.com/SnapHutaoExtended/Snap.Metadata) 同步。已发布的 Git 主分支按正常提交推进，保留历史。
-- `prepare-cached-images.py <ImageCache> <Snap.Metadata> <客户端源码> <临时目录>` 通过图片 URL 的缓存键查找 PNG，可传入 `--additional-cache` 和 `--additional-metadata` 补充其他版本。打包后用客户端的 `StaticResource.cs` 核对实际启用的资源类别。仅将已验证的 PNG、ZIP 和大小清单上传到 R2。
-- 客户端工具 `tools/MetadataPublisher` 生成按语言划分的二进制元数据和合并包。云服务需要独立的内部 JSON 快照来刷新数据库，API 容器无需读取该快照。
+- `prepare-cached-images.py <ImageCache> <Snap.Metadata> <客户端源码> <临时目录>` 通过图片 URL 的缓存键查找 PNG，可传入 `--additional-cache` 和 `--additional-metadata` 补充其他版本。客户端源码参数指向客户端仓库中的 `src/Snap.Hutao.Extended/Snap.Hutao.Extended`。打包后用 [StaticResource.cs](https://github.com/SnapHutaoExtended/Snap.Hutao.Extended/blob/main/src/Snap.Hutao.Extended/Snap.Hutao.Extended/ViewModel/Guide/StaticResource.cs) 核对实际启用的资源类别。仅将已验证的 PNG、ZIP 和大小清单上传到 R2。
+- 客户端仓库中的 [Snap.Hutao.Extended.MetadataPublisher](https://github.com/SnapHutaoExtended/Snap.Hutao.Extended/blob/main/tools/Snap.Hutao.Extended.MetadataPublisher/README.md) 生成按语言划分的二进制元数据和合并包。胡桃云另用 [JSON 快照](https://github.com/SnapHutaoExtended/Snap.Hutao.Extended.Server#server-metadata-snapshots)刷新数据库，API 容器无需读取该快照。
 
 ## 入口与更新通道
 
