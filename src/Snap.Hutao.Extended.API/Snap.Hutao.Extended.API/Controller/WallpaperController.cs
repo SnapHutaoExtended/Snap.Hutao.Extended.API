@@ -1,122 +1,119 @@
 // Copyright (c) Snap.HutaoRemasteringProject. All rights reserved.
 // Licensed under the MIT license.
 
-using Snap.Hutao.Extended.API.Model.Context;
-using Snap.Hutao.Extended.API.Model.HoyoPlay;
 using Snap.Hutao.Extended.API.Model.Response;
 using Snap.Hutao.Extended.API.Model.Wallpaper;
+using Snap.Hutao.Extended.API.Option;
+using Swashbuckle.AspNetCore.Annotations;
 
 namespace Snap.Hutao.Extended.API.Controller;
 
 [Route("[controller]")]
 [ApiController]
-public class WallpaperController : ControllerBase
+public sealed class WallpaperController(HttpClient http, IMemoryCache cache, AppOptions options, ILogger<WallpaperController> logger) : ControllerBase
 {
-    private const string HoyoPlayAllGameBasicInfoUrl = "https://hyp-api.mihoyo.com/hyp/hyp-connect/api/getAllGameBasicInfo?launcher_id=jGHBHlcOq1&language=zh-cn&game_id=1Z8W5NHUQb";
-    private const string HoyoPlayUserAgent = "HYPContainer/1.1.4.133";
-
-    private readonly HttpClient httpClient;
-    private readonly AppDbContext dbContext;
-    private readonly string upstreamUrl = "https://api.snapgenshin.cn/wallpaper/";
-
-    public WallpaperController(HttpClient httpClient, AppDbContext dbContext)
-    {
-        this.httpClient = httpClient;
-        this.dbContext = dbContext;
-    }
+    private const int MaxLength = 524288;
 
     [HttpGet("hoyoplay")]
-    public async Task<IActionResult> GetHoyoplay()
+    [SwaggerOperation(Summary = "读取原神官方启动器背景图", Description = """
+        返回官方 CDN 上的启动器背景图地址。oversea 为 true 时优先使用国际服目录。
+        """)]
+    public async Task<IActionResult> GetHoyoplay([FromQuery] bool oversea = false, CancellationToken token = default)
     {
-        using HttpRequestMessage request = new(HttpMethod.Get, HoyoPlayAllGameBasicInfoUrl);
-        request.Headers.UserAgent.ParseAdd(HoyoPlayUserAgent);
-
-        using HttpResponseMessage message = await httpClient.SendAsync(request);
-        message.EnsureSuccessStatusCode();
-
-        OfficialLauncherBackground? background = await message.Content.ReadFromJsonAsync<OfficialLauncherBackground>();
-        string[] urls = [.. background?.Data?.GameInfoList?
-            .FirstOrDefault(gameInfo => gameInfo.Game?.Biz is "hk4e_cn")?
-            .Backgrounds?
-            .Select(item => item.Background?.Url)
-            .Where(url => !string.IsNullOrEmpty(url))
-            .Select(url => url!) ?? []];
-
-        if (urls.Length is 0)
-        {
-            throw new InvalidOperationException("Failed to fetch wallpaper data.");
-        }
-
-        string url = Random.Shared.GetItems(urls, 1)[0];
-
-        Wallpaper wallpaper = new()
-        {
-            Url = url,
-            SourceUrl = "https://hoyoplay.hoyoverse.com/",
-            Author = "miHoYo",
-            Uploader = "miHoYo",
-        };
-
-        if (!dbContext.Wallpapers.Any(w => w.Url == wallpaper.Url))
-        {
-            dbContext.Wallpapers.Add(new()
-            {
-                Url = wallpaper.Url,
-                SourceUrl = wallpaper.SourceUrl,
-                Author = wallpaper.Author,
-                Uploader = wallpaper.Uploader,
-                Type = "Hoyoplay",
-            });
-
-            dbContext.SaveChanges();
-        }
-
-        return Response<Wallpaper>.Success("OK", wallpaper);
+        List<Wallpaper> photos = await GetLaunchersAsync(oversea, token).ConfigureAwait(false);
+        return Result(photos.Count == 0 ? null : photos[Random.Shared.Next(photos.Count)]);
     }
 
     [HttpGet("bing")]
-    public async Task<IActionResult> GetBing()
+    [SwaggerOperation(Summary = "读取必应每日图片", Description = """
+        返回必应中文市场的当日图片链接及来源信息，不转发图片内容。
+        """)]
+    public async Task<IActionResult> GetBing(CancellationToken token = default)
     {
-        string url = $"{upstreamUrl}bing";
-        Response<Wallpaper> response = await httpClient.GetFromJsonAsync<Response<Wallpaper>>(url) ?? throw new InvalidOperationException("Failed to fetch wallpaper data.");
-
-        if (!dbContext.Wallpapers.Any(w => w.Url == response.Data!.Url))
-        {
-            dbContext.Wallpapers.Add(new()
-            {
-                Url = response.Data!.Url,
-                SourceUrl = response.Data!.SourceUrl,
-                Author = response.Data!.Author,
-                Uploader = response.Data!.Uploader,
-                Type = "Bing",
-            });
-
-            dbContext.SaveChanges();
-        }
-
-        return Response<Wallpaper>.Success("OK", response.Data!);
+        List<Wallpaper> photos = await ReadAsync("bing.json", OnlineWallpaperProvider.Bing, null, token).ConfigureAwait(false);
+        return Result(photos.FirstOrDefault());
     }
 
     [HttpGet("today")]
-    public async Task<IActionResult> GetToday()
+    [SwaggerOperation(Summary = "读取胡桃每日一图", Description = """
+        从可用的原神官方背景图中按北京时间每日轮换，保留作者和原始来源。
+        """)]
+    public async Task<IActionResult> GetToday(CancellationToken token = default)
     {
-        string url = $"{upstreamUrl}today";
-        Response<Wallpaper> response = await httpClient.GetFromJsonAsync<Response<Wallpaper>>(url) ?? throw new InvalidOperationException("Failed to fetch wallpaper data.");
+        List<Wallpaper> photos = await GetLaunchersAsync(false, token).ConfigureAwait(false);
+        int day = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(8)).DateTime).DayNumber;
+        return Result(photos.Count == 0 ? null : photos[day % photos.Count]);
+    }
 
-        if (!dbContext.Wallpapers.Any(w => w.Url == response.Data!.Url))
+    private static IActionResult Result(Wallpaper? photo)
+    {
+        return photo is null
+            ? Model.Response.Response.Fail(ReturnCode.InternalStateException, "背景图片目录暂时不可用")
+            : Response<Wallpaper>.Success("OK", photo);
+    }
+
+    private async Task<List<Wallpaper>> GetLaunchersAsync(bool oversea, CancellationToken token)
+    {
+        List<Wallpaper> photos = await ReadLauncherAsync(oversea).ConfigureAwait(false);
+        return photos.Count > 0 ? photos : await ReadLauncherAsync(!oversea).ConfigureAwait(false);
+
+        Task<List<Wallpaper>> ReadLauncherAsync(bool international)
         {
-            dbContext.Wallpapers.Add(new()
-            {
-                Url = response.Data!.Url,
-                SourceUrl = response.Data!.SourceUrl,
-                Author = response.Data!.Author,
-                Uploader = response.Data!.Uploader,
-                Type = "Today",
-            });
+            return international
+                ? ReadAsync("launcher-os.json", OnlineWallpaperProvider.LauncherOs, true, token)
+                : ReadAsync("launcher-cn.json", OnlineWallpaperProvider.LauncherCn, false, token);
+        }
+    }
 
-            dbContext.SaveChanges();
+    private async Task<List<Wallpaper>> ReadAsync(string name, string uri, bool? international, CancellationToken token)
+    {
+        string key = "Wallpaper:" + name;
+        if (cache.TryGetValue(key, out List<Wallpaper>? hit) && hit is not null)
+        {
+            return hit;
         }
 
-        return Response<Wallpaper>.Success("OK", response.Data!);
+        try
+        {
+            byte[] json;
+            if (!string.IsNullOrWhiteSpace(options.WallpaperDirectory))
+            {
+                string file = Path.Combine(options.WallpaperDirectory, name);
+                if (new FileInfo(file).Length is <= 0 or > MaxLength)
+                {
+                    throw new InvalidDataException("Invalid wallpaper catalog size.");
+                }
+
+                json = await System.IO.File.ReadAllBytesAsync(file, token).ConfigureAwait(false);
+            }
+            else
+            {
+                using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+                deadline.CancelAfter(TimeSpan.FromSeconds(6));
+                using HttpRequestMessage request = new(HttpMethod.Get, uri);
+                request.Headers.UserAgent.ParseAdd(international.HasValue ? OnlineWallpaperProvider.LauncherAgent : "HutaoUE/2.1");
+                using HttpResponseMessage response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline.Token).ConfigureAwait(false);
+                response.EnsureSuccessStatusCode();
+                await response.Content.LoadIntoBufferAsync(MaxLength, deadline.Token).ConfigureAwait(false);
+                json = await response.Content.ReadAsByteArrayAsync(deadline.Token).ConfigureAwait(false);
+            }
+
+            using JsonDocument document = JsonDocument.Parse(json);
+            List<Wallpaper> photos = international.HasValue
+                ? OnlineWallpaperProvider.ReadLauncher(document.RootElement, international.Value)
+                : OnlineWallpaperProvider.ReadBing(document.RootElement) is { } photo ? [photo] : [];
+            if (photos.Count > 0)
+            {
+                cache.Set(key + ":last", photos, TimeSpan.FromHours(36));
+                return cache.Set(key, photos, TimeSpan.FromMinutes(10));
+            }
+        }
+        catch (Exception ex) when (!token.IsCancellationRequested && ex is HttpRequestException or OperationCanceledException or IOException or InvalidDataException or JsonException or UnauthorizedAccessException)
+        {
+            logger.LogWarning("Cannot read wallpaper directory {Catalog} ({Failure})", name, ex.GetType().Name);
+        }
+
+        token.ThrowIfCancellationRequested();
+        return cache.Set(key, cache.Get<List<Wallpaper>>(key + ":last") ?? [], TimeSpan.FromMinutes(1));
     }
 }

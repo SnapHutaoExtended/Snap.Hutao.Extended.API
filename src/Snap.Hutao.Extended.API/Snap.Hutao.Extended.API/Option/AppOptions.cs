@@ -13,6 +13,8 @@ public sealed class AppOptions
 
     public string? ForwardedProxyAddress { get; set; }
 
+    public string? WallpaperDirectory { get; set; }
+
     public string RedisAddress { get; set; } = default!;
 
     public string StaticRawBaseUrl { get; set; } = default!;

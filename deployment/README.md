@@ -26,3 +26,14 @@
 新版直接读取 `https://static-hutao.dakang233.com/patch/hutao.json` 和 `/patch/installer.json`。旧版的 `/patch/hutao`、`/git-repository/all` 和资源路径由 Cloudflare Worker 兼容，Git 只允许读取公开的 Snap.Metadata 仓库。直连 API 时元数据和图片接口仍指向静态站，Git 使用 307 跳转到 GitHub。
 
 更新前核对文件签名、SHA-256 和包身份，然后发布二进制文件，最后发布描述文件和更新清单。将相同的版本和 R2 地址登记到主库的 `hutao_package_informations`，供 API 的兼容接口使用。`channel=extended` 和 `channel=furina` 分别对应自己的 Windows 包身份，`type=installer` 用于获取安装器。保留原有安装描述文件，以支持各自的更新路径。
+
+## 壁纸目录
+
+新版客户端优先直连米哈游、HoYoverse 或必应。旧客户端和「胡桃每日一图」仍可使用三个公开接口。API 只返回图片链接、作者和来源。每日一图按北京时间从原神官方启动器背景中轮换。默认直接请求上游，代码不会向上游传递账号信息。
+
+容器无法访问上游而 Windows 宿主机可以访问时，可用可选的 [目录服务](WallpaperFeed/WallpaperFeed.cs)。它每小时刷新三份公开 JSON，失败后五分钟重试，保留上一份可用文件。服务不监听端口，不代理图片，也不使用邮件服务的转发设置。
+
+1. 在安装了 .NET Framework 4.8 的 Windows 主机执行 `./WallpaperFeed/Build.ps1 -OutputDirectory C:\Hutao\wallpaper-feed`，按本地发布流程签名。程序目录与数据目录分开。
+2. 新建数据目录，例如 `C:\Hutao\data\wallpapers`。在程序目录执行 `./Snap.Hutao.Extended.WallpaperFeed.exe C:\Hutao\data\wallpapers --once`，确认生成 `launcher-cn.json`、`launcher-os.json` 和 `bing.json`。
+3. 以低权限账户注册名为 `Snap.Hutao.Extended.WallpaperFeed` 的 Windows 服务。启动命令为程序绝对路径加数据目录绝对路径，不带 `--once`。仅授予服务对程序目录的读取执行权限和数据目录的修改权限。
+4. 将数据目录只读挂载至 API 容器，将 `App__WallpaperDirectory` 设为容器内路径。依次检查 `/wallpaper/hoyoplay`、`/wallpaper/hoyoplay?oversea=true`、`/wallpaper/bing` 和 `/wallpaper/today` 的 `data.url`。恢复直连时清空此配置并重建 API 容器。
