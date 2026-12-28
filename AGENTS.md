@@ -49,3 +49,7 @@ dotnet run --project src/Snap.Hutao.Extended.API/Snap.Hutao.Extended.API/Snap.Hu
 - 不得移除或修改现有版权头部注释。
 - 公开的控制器动作应使用 `[SwaggerOperation]` 提供 `Summary` 与 `Description`。
 - `using` 指令放在 namespace 之外，优先使用 file-scoped namespace。
+
+## 跨仓协作
+
+任务分派、文件写入边界和交接遵循[开发与 Agent 协作规范](https://github.com/SnapHutaoExtended/Snap.Hutao.Extended.Docs/blob/main/docs/zh/development/engineering/collaboration.md)。本仓库及相邻服务的行为、演练和回滚见[云服务与公共 API 维护](https://github.com/SnapHutaoExtended/Snap.Hutao.Extended.Docs/blob/main/docs/zh/development/engineering/services.md)。多仓工作区可直接读取同级 Docs 仓库的 `docs/zh/development/engineering/`。修改 API 消费契约、共享库结构或公共资源时，向相关实现者交接受影响版本、兼容方案和验证结果。
